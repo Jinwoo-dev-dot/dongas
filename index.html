@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<!--
+  가스 대피 도우미 (사용자용) — 1학년 6모둠 정보 프로젝트
+  v1.0 (2026-12-07) 첫 버전
+  ※ 센서·대피소 정보는 수업용 가상 데이터입니다. 실제 재난 상황에서 사용할 수 없습니다.
+-->
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0d1526">
+<title>가스 대피 도우미</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pretendard@1.3.9/dist/web/static/pretendard.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root{--ink:#0d1526;--sub:#6b7688;--line:#e7ebf3;--bg:#f4f6fb;--ok:#0f8a57;--ok2:#e8f7f0;
+ --danger:#e0323c;--danger2:#fdeaec;--warn:#ef8a00;--accent:#3b6bff;
+ --sh:0 2px 8px rgba(13,21,38,.08),0 14px 34px rgba(13,21,38,.14)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);overflow:hidden;
+ font-family:Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Malgun Gothic",system-ui,sans-serif;
+ font-size:15px;line-height:1.55;letter-spacing:-.015em;-webkit-font-smoothing:antialiased}
+#map{position:absolute;inset:0}
+#ov{position:absolute;inset:0;z-index:450;pointer-events:none}
+/* 상단 */
+#top{position:absolute;top:0;left:0;right:0;z-index:600;display:flex;align-items:center;gap:8px;
+ padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;
+ background:linear-gradient(#0d1526e8,#0d152600);color:#fff;pointer-events:none}
+#stat{pointer-events:auto;display:flex;align-items:center;gap:7px;background:rgba(255,255,255,.95);
+ color:var(--ink);border-radius:999px;padding:7px 14px;font-weight:800;font-size:13.5px;box-shadow:var(--sh)}
+#stat .led{width:9px;height:9px;border-radius:50%;background:var(--ok)}
+#stat.alert{background:var(--danger);color:#fff}#stat.alert .led{background:#fff;animation:bl .9s infinite alternate}
+@keyframes bl{from{opacity:1}to{opacity:.25}}
+.ib{pointer-events:auto;width:40px;height:40px;border-radius:50%;border:0;background:rgba(255,255,255,.95);
+ box-shadow:var(--sh);font-size:18px;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+.ib.on{background:var(--accent);color:#fff}
+#top .ib:first-of-type{margin-left:auto}
+#demo{position:absolute;top:calc(env(safe-area-inset-top) + 58px);left:12px;z-index:600;
+ background:#fff6e5;color:#8a5a00;border:1px solid #ffd79a;border-radius:9px;padding:4px 10px;font-size:11px;font-weight:700;box-shadow:var(--sh)}
+/* 하단 시트 */
+#sheet{position:absolute;left:0;right:0;bottom:0;z-index:700;background:#fff;border-radius:22px 22px 0 0;
+ box-shadow:var(--sh);padding:14px 16px calc(env(safe-area-inset-bottom) + 16px);transition:transform .3s}
+#grab{width:38px;height:4px;border-radius:4px;background:#dfe4ee;margin:0 auto 12px}
+/* 안전 상태 */
+.safe h1{font-size:21px;font-weight:850;letter-spacing:-.04em;margin:0 0 4px}
+.safe p{margin:0;color:var(--sub);font-size:13.5px}
+.chips{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}
+.chip{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:12.5px;color:#49536a;font-weight:600}
+.chip b{color:var(--ink)}
+/* 경보 */
+.alert .hd{background:var(--danger);color:#fff;border-radius:14px;padding:12px 14px;font-weight:850;font-size:17px;
+ letter-spacing:-.03em;box-shadow:0 6px 18px rgba(224,50,60,.3)}
+.alert .hd span{display:block;font-weight:500;font-size:12.5px;opacity:.95;margin-top:2px;letter-spacing:0}
+.guide{display:flex;align-items:center;gap:14px;margin-top:14px}
+#arw{font-size:58px;line-height:1;color:var(--accent);flex:none;width:72px;text-align:center;
+ filter:drop-shadow(0 4px 10px rgba(59,107,255,.3))}
+#ins{font-size:23px;font-weight:850;letter-spacing:-.04em;line-height:1.25}
+#sub{color:#44506a;font-size:13.5px;margin-top:3px}
+#nxt{color:var(--sub);font-size:12.5px;margin-top:10px;padding-top:10px;border-top:1px dashed #dde3ee}
+.btns{display:flex;gap:9px;margin-top:14px}
+.bt{flex:1;min-height:52px;border-radius:14px;border:1px solid var(--line);background:#fff;font-family:inherit;
+ font-size:15px;font-weight:800;cursor:pointer;color:#36405a;display:flex;align-items:center;justify-content:center;gap:6px}
+.bt:active{transform:translateY(1px)}
+.bt.pri{background:linear-gradient(135deg,#4b78ff,#2f5ae8);border-color:transparent;color:#fff;box-shadow:0 5px 16px rgba(59,107,255,.35)}
+.bt.red{background:var(--danger);border-color:transparent;color:#fff;box-shadow:0 5px 16px rgba(224,50,60,.3)}
+.note{font-size:11.5px;color:var(--sub);margin-top:12px;text-align:center}
+/* 설정 */
+#cfg{position:absolute;inset:0;z-index:900;background:#fff;display:none;overflow:auto;
+ padding:calc(env(safe-area-inset-top) + 16px) 18px calc(env(safe-area-inset-bottom) + 24px)}
+#cfg.on{display:block}
+#cfg h2{font-size:20px;font-weight:850;letter-spacing:-.04em;margin:0 0 4px}
+#cfg h3{font-size:14px;font-weight:800;margin:22px 0 8px}
+#cfg p{color:var(--sub);font-size:13px;margin:0}
+label{display:block;margin-top:12px;font-size:12.5px;font-weight:700;color:#3b4557}
+input,select{width:100%;padding:11px 12px;margin-top:6px;border:1px solid var(--line);border-radius:11px;
+ font-family:inherit;font-size:14px;background:#fbfcfe}
+input:focus,select:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3px rgba(59,107,255,.12)}
+.list{margin-top:8px}
+.item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:12px;margin-top:7px;font-size:13.5px}
+.item b{flex:1;font-weight:700}.item em{font-style:normal;color:var(--sub);font-size:12px}
+.item button{border:0;background:#fdeaec;color:var(--danger);border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;font-family:inherit;font-size:12px}
+.warn{background:#fff6e5;border:1px solid #ffd79a;color:#7a5200;border-radius:12px;padding:12px 14px;font-size:12.5px;margin-top:16px}
+.leaflet-container{font-family:inherit}
+.leaflet-bottom.leaflet-right{bottom:auto;right:auto;left:10px;top:calc(env(safe-area-inset-top) + 96px)}
+.leaflet-control-attribution{font-size:9.5px;background:rgba(255,255,255,.75);border-radius:6px;padding:1px 6px}
+</style></head><body>
+<div id="map"></div>
+<div id="top">
+ <div id="stat"><i class="led"></i><span id="statt">위치 확인 중…</span></div>
+ <button class="ib" id="voice" title="음성 안내">🔊</button>
+ <button class="ib" id="gear" title="설정">⚙</button>
+</div>
+<div id="demo">수업용 시연 · 실제 대피에 사용 불가</div>
+<svg id="ovhold" style="display:none"></svg>
+<div id="sheet"><div id="grab"></div><div id="body"></div></div>
+
+<div id="cfg">
+ <h2>설정</h2><p>이 앱은 학교 수업용 시연입니다.</p>
+ <h3>Tmap 앱 키 (선택)</h3>
+ <input id="key" type="password" placeholder="없으면 OpenStreetMap 사용">
+ <div class="btns"><button class="bt" id="savekey">저장</button><button class="bt" id="clrkey">삭제</button></div>
+ <h3>대피소</h3>
+ <p>내 위치 주변에 임시로 3곳이 들어 있어요. 실제 장소로 바꿔 주세요.</p>
+ <div class="list" id="slist"></div>
+ <div class="btns"><button class="bt" id="addsh">지도에서 추가</button><button class="bt" id="resetsh">기본값으로</button></div>
+ <h3>시연</h3>
+ <div class="btns"><button class="bt red" id="simleak">가스 누출 발생시키기</button><button class="bt" id="simclear">정상으로</button></div>
+ <p style="margin-top:8px">실제 센서가 없으므로 버튼으로 상황을 만들어요. 누출 지점은 내 위치 근처에 임의로 생겨요.</p>
+ <div class="warn"><b>안내</b><br>센서 값, 위험 기준, 확산 범위는 모두 수업용으로 단순화한 가상 데이터입니다.
+  실제 가스 사고 시에는 119에 신고하고 소방·행정 당국의 안내를 따르세요.</div>
+ <div class="btns"><button class="bt pri" id="cfgclose">닫기</button></div>
+ <p class="note" style="margin-top:14px">버전 v1.0</p>
+</div>
+
+<script>
+let KEY="";try{KEY=localStorage.getItem("tmapKey")||""}catch(e){}
+if(KEY)document.write('<script src="https://apis.openapi.sk.com/tmap/jsv2?version=1&appKey='+encodeURIComponent(KEY)+'"><\/script>');
+</script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const useTmap=!!(window.Tmapv2&&Tmapv2.Map),noMap=!useTmap&&typeof L==="undefined";
+const rad=d=>d*Math.PI/180,K=111320;
+const meters=(a,b)=>[(b[0]-a[0])*K,(b[1]-a[1])*K*Math.cos(rad(a[0]))];
+const offset=(p,n,e)=>[p[0]+n/K,p[1]+e/(K*Math.cos(rad(p[0])))];
+const bearing=(a,b)=>{const[n,e]=meters(a,b);return(Math.atan2(e,n)*180/Math.PI+360)%360};
+const DIRN=["북","북동","동","남동","남","남서","서","북서"];
+const dirName=d=>DIRN[Math.round(d/45)%8];
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+
+/* ── 상태 ── */
+let me=[37.5665,126.9780],haveFix=false,leak=null,R=null,shelters=[],
+    wind={dir:180,speed:3,at:null},voiceOn=true,lastSaid="",busy=false,lastRe=0,addMode=false;
+try{voiceOn=localStorage.getItem("voice")!=="0"}catch(e){}
+function loadShelters(){try{const v=JSON.parse(localStorage.getItem("shelters")||"null");if(Array.isArray(v)&&v.length)return v}catch(e){}return null}
+function saveShelters(){try{localStorage.setItem("shelters",JSON.stringify(shelters))}catch(e){}}
+function defaultShelters(){return[{n:"대피소 1(북)",p:offset(me,500,40)},{n:"대피소 2(동)",p:offset(me,30,520)},{n:"대피소 3(서)",p:offset(me,-40,-480)}]}
+
+/* ── 확산 모형 ── */
+const TH=[1,3,10],COL=["#f5c400","#ff7a00","#e0323c"];
+const sy=x=>.22*x/Math.sqrt(1+1e-4*x),sz=x=>.06*x/Math.sqrt(1+.0015*x);
+const Kc=TH[0]*3*sy(500)*sz(500)/2,toward=()=>(wind.dir+180)%360;
+const cc=(x,u,Q)=>Kc*Q/(Math.max(u,1)*sy(x)*sz(x));
+function conc(p){if(!leak)return 0;const[n,e]=meters(leak.p,p);if(Math.hypot(n,e)<30)return 99;
+ const t=rad(toward()),x=n*Math.cos(t)+e*Math.sin(t),y=-n*Math.sin(t)+e*Math.cos(t);
+ return x<15?0:cc(x,wind.speed,leak.lv)*Math.exp(-y*y/(2*sy(x)**2))}
+const inZone=p=>conc(p)>=TH[0];
+function plume(lv){if(!leak)return null;const t=rad(toward()),Lp=[],Rp=[];
+ for(let x=15;x<=4000;x+=Math.max(5,x*.05)){const c=cc(x,wind.speed,leak.lv);if(c<TH[lv])break;
+  const hw=sy(x)*Math.sqrt(2*Math.log(c/TH[lv]));Lp.push([x,-hw]);Rp.push([x,hw])}
+ if(Lp.length<2)return null;
+ return[...Lp,...Rp.reverse()].map(([x,y])=>offset(leak.p,x*Math.cos(t)-y*Math.sin(t),x*Math.sin(t)+y*Math.cos(t)))}
+
+/* ── 지도 ── */
+const Leaf={init(c){this.map=L.map("map",{zoomControl:false,attributionControl:true}).setView(c,16);
+  L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap © CARTO"}).addTo(this.map)},
+ center(p,z){this.map.setView(p,z||this.map.getZoom())},onClick(f){this.map.on("click",e=>f([e.latlng.lat,e.latlng.lng]))},
+ group(){const g=L.layerGroup().addTo(this.map);return{clear(){g.clearLayers()},
+  marker(p,o){const m=L.marker(p,{icon:L.divIcon({className:"",iconSize:[20,20],
+   html:`<div style="width:16px;height:16px;border-radius:50%;border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.45);background:${o.color}"></div>`})}).addTo(g);
+   if(o.tip)m.bindTooltip(o.tip,{permanent:!!o.perm,direction:"top"})}}}};
+const TM={LL:p=>new Tmapv2.LatLng(p[0],p[1]),
+ init(c){this.map=new Tmapv2.Map("map",{center:this.LL(c),width:"100%",height:"100%",zoom:16,zoomControl:false,scrollwheel:true})},
+ center(p,z){this.map.setCenter(this.LL(p));if(z)this.map.setZoom(z)},
+ onClick(f){this.map.addListener("click",e=>f([e.latLng.lat(),e.latLng.lng()]))},
+ group(){const map=this.map,LL=this.LL,a=[];return{clear(){a.forEach(o=>o.setMap(null));a.length=0},
+  marker(p,o){const svg="data:image/svg+xml;utf8,"+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='22' height='22'><circle cx='11' cy='11' r='7' fill='${o.color}' stroke='white' stroke-width='3'/></svg>`);
+   a.push(new Tmapv2.Marker({position:LL(p),map,icon:svg,iconSize:new Tmapv2.Size(22,22),title:o.tip||"",
+    label:o.perm&&o.tip?`<span style="background:#fff;padding:2px 7px;border-radius:7px;font-size:11.5px;font-weight:700;color:${o.color};box-shadow:0 1px 4px rgba(0,0,0,.3)">${o.tip}</span>`:""}))}}}};
+const E=useTmap?TM:Leaf;
+function fitAll(){if(noMap)return;const pts=[me];if(leak)pts.push(leak.p);if(R&&R.goal)pts.push(R.goal);
+ if(pts.length<2){E.center(me,17);return}
+ const la=pts.map(p=>p[0]),lo=pts.map(p=>p[1]),c=[(Math.min(...la)+Math.max(...la))/2,(Math.min(...lo)+Math.max(...lo))/2];
+ const w=Math.max(260,innerWidth-70),h=Math.max(220,innerHeight*0.45);
+ const dy=(Math.max(...la)-Math.min(...la))*111320*1.35,dx=(Math.max(...lo)-Math.min(...lo))*111320*Math.cos(rad(c[0]))*1.35;
+ const mpp=Math.max(dx/w,dy/h,.4),z=Math.max(13,Math.min(18,Math.floor(Math.log2(156543.03392*Math.cos(rad(c[0]))/mpp))));
+ const real=156543.03392*Math.cos(rad(c[0]))/Math.pow(2,z);          // 화면 1픽셀당 미터
+ const hide=($("sheet").offsetHeight||240)-60;                        // 하단 시트에 가리는 높이
+ E.center([c[0]-hide/2*real/111320,c[1]],z)}                          // 가린 만큼 중심을 내려 내용이 위로 오게
+let G=null,ov=null,ovKey="";
+const mercY=la=>Math.log(Math.tan(Math.PI/4+la*Math.PI/360));
+function mapBounds(){try{const B=E.map.getBounds();if(!B)return null;
+  if(typeof B.getNorth==="function")return{n:B.getNorth(),s:B.getSouth(),e:B.getEast(),w:B.getWest()};
+  const sw=B.getSouthWest?B.getSouthWest():B._sw,ne=B.getNorthEast?B.getNorthEast():B._ne;
+  const la=o=>typeof o.lat==="function"?o.lat():o.lat,ln=o=>typeof o.lng==="function"?o.lng():o.lng;
+  return{n:la(ne),s:la(sw),e:ln(ne),w:ln(sw)}}catch(e){return null}}
+function ovDraw(force){if(noMap||!ov)return;const b=mapBounds();if(!b||b.e<=b.w)return;
+ const w=innerWidth,h=innerHeight;
+ const key=[b.n,b.s,b.e,b.w,w,h,me[0],me[1],leak&&leak.p[0],leak&&leak.lv,wind.dir,wind.speed,R&&R.total].join("|");
+ if(!force&&key===ovKey)return;ovKey=key;
+ const my0=mercY(b.n),mys=mercY(b.n)-mercY(b.s);
+ const P=p=>[(p[1]-b.w)/(b.e-b.w)*w,(my0-mercY(p[0]))/mys*h];
+ let o="";
+ if(leak){for(let lv=0;lv<3;lv++){const pg=plume(lv);
+   if(pg)o+=`<path d="${pg.map((p,i)=>(i?"L":"M")+P(p).map(n=>n.toFixed(1)).join(" ")).join("")}Z" fill="${COL[lv]}" fill-opacity=".36" stroke="${COL[lv]}" stroke-opacity=".7"/>`}
+  const c=P(leak.p),r=Math.abs(P(offset(leak.p,60,0))[1]-c[1]);
+  o+=`<circle cx="${c[0].toFixed(1)}" cy="${c[1].toFixed(1)}" r="${Math.max(5,r).toFixed(1)}" fill="#e0323c" fill-opacity=".5"/>`;
+  const t=rad(toward()),tp=P(offset(leak.p,150*Math.cos(t),150*Math.sin(t)));
+  o+=`<line x1="${c[0].toFixed(1)}" y1="${c[1].toFixed(1)}" x2="${tp[0].toFixed(1)}" y2="${tp[1].toFixed(1)}" stroke="#344054" stroke-width="3" stroke-dasharray="8 6"/>`}
+ if(R){const pts=R.p.map(P);o+=`<path d="${pts.map((p,i)=>(i?"L":"M")+p.map(n=>n.toFixed(1)).join(" ")).join("")}" fill="none" stroke="#1b45d6" stroke-width="7" stroke-linejoin="round" stroke-linecap="round" opacity=".9"/>`;
+  const g=guide();if(g&&g.nt){const tp=P(R.p[g.nt.vi]);
+   o+=`<circle cx="${tp[0].toFixed(1)}" cy="${tp[1].toFixed(1)}" r="9" fill="#fff" stroke="#f08c00" stroke-width="4"/>`}}
+ ov.setAttribute("viewBox",`0 0 ${w} ${h}`);ov.innerHTML=o}
+function drawMarkers(){if(noMap||!G)return;G.clear();
+ shelters.forEach(s=>G.marker(s.p,{color:"#0f8a57",tip:s.n,perm:!!R}));
+ if(leak)G.marker(leak.p,{color:"#e0323c",tip:"가스 누출 지점",perm:true});
+ G.marker(me,{color:"#1f5fff",tip:"내 위치",perm:true})}
+
+/* ── 바람 ── */
+async function getWind(){try{
+ const r=await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${me[0]}&longitude=${me[1]}&current=wind_speed_10m,wind_direction_10m&wind_speed_unit=ms`,{signal:AbortSignal.timeout(8000)});
+ if(!r.ok)throw 0;const c=(await r.json()).current;
+ wind.dir=Math.round(c.wind_direction_10m);wind.speed=Math.max(.5,c.wind_speed_10m);wind.at=Date.now();
+ }catch(e){}
+ ovDraw(true);paint()}
+
+/* ── 경로 ── */
+async function walkRoute(a,b,via){
+ if(useTmap){const body={startX:a[1],startY:a[0],endX:b[1],endY:b[0],startName:"s",endName:"e",reqCoordType:"WGS84GEO",resCoordType:"WGS84GEO"};
+  if(via)body.passList=via[1]+","+via[0];
+  const r=await fetch("https://apis.openapi.sk.com/tmap/routes/pedestrian?version=1&format=json",{method:"POST",
+   headers:{appKey:KEY,"Content-Type":"application/json",Accept:"application/json"},body:JSON.stringify(body),signal:AbortSignal.timeout(9000)});
+  if(r.status!==200)throw new Error("Tmap "+r.status);const f=(await r.json()).features;
+  return{pts:[a,...f.filter(x=>x.geometry.type==="LineString").flatMap(x=>x.geometry.coordinates.map(c=>[c[1],c[0]])),b],dist:f[0].properties.totalDistance}}
+ const q=(via?[a,via,b]:[a,b]).map(p=>p[1]+","+p[0]).join(";");
+ const r=await fetch(`https://routing.openstreetmap.de/routed-foot/route/v1/foot/${q}?overview=full&geometries=geojson`,{signal:AbortSignal.timeout(9000)});
+ if(!r.ok)throw new Error("경로 서버 "+r.status);const j=await r.json();if(!j.routes?.length)throw new Error("경로 없음");
+ return{pts:[a,...j.routes[0].geometry.coordinates.map(c=>[c[1],c[0]]),b],dist:j.routes[0].distance}}
+function dangerLen(pts){let d=0,left=!inZone(pts[0]);
+ for(let k=1;k<pts.length;k++){const a=pts[k-1],b=pts[k],len=Math.hypot(...meters(a,b)),n=Math.max(1,Math.ceil(len/8));
+  for(let i=1;i<=n;i++){const p=[a[0]+(b[0]-a[0])*i/n,a[1]+(b[1]-a[1])*i/n];if(inZone(p)){if(left)return null;d+=len/n}else left=true}}
+ return left?d:null}
+function buildGuide(r){const raw=r.pts,p=raw.filter((q,i,a)=>i===0||Math.hypot(...meters(a[i-1],q))>=8);
+ if(p[p.length-1]!==raw[raw.length-1])p.push(raw[raw.length-1]);
+ const cum=[0];for(let i=1;i<p.length;i++)cum.push(cum[i-1]+Math.hypot(...meters(p[i-1],p[i])));
+ const turns=[];let c=bearing(p[0],p[1]);
+ for(let i=1;i<p.length;i++){const b=bearing(p[i-1],p[i]),diff=((b-c+540)%360)-180;
+  if(Math.abs(diff)>=35){if(i>1)turns.push({vi:i-1,diff});c=b}}
+ r.p=p;r.cum=cum;r.total=cum[cum.length-1];r.turns=turns}
+async function findRoute(){if(busy||!leak)return;busy=true;lastRe=Date.now();paint();
+ try{const goals=shelters.filter(s=>!inZone(s.p));
+  const t=rad(toward()),side=[-Math.sin(t)*300,Math.cos(t)*300],vias=[null,offset(me,...side),offset(me,-side[0],-side[1])];
+  let best=null;
+  for(const via of vias){if(via&&best&&best.d===0)continue;if(via&&inZone(via))continue;
+   for(const g of goals){try{const r=await walkRoute(me,g.p,via),d=dangerLen(r.pts);
+     if(d!==null&&(!best||d<best.d||(d===best.d&&r.dist<best.dist)))best={...r,d,n:g.n,goal:g.p}}catch(e){}
+    if(!useTmap)await sleep(900)}}
+  if(best){buildGuide(best);R=best}else R=null}
+ finally{busy=false;fitAll();ovDraw(true);drawMarkers();paint()}}
+function project(q){let b={off:1e9};
+ for(let i=0;i<R.p.length-1;i++){const v=meters(R.p[i],R.p[i+1]),w=meters(R.p[i],q),l2=v[0]**2+v[1]**2||1,
+  t=Math.max(0,Math.min(1,(w[0]*v[0]+w[1]*v[1])/l2)),off=Math.hypot(w[0]-t*v[0],w[1]-t*v[1]);
+  if(off<b.off)b={off,i,t,along:R.cum[i]+t*Math.sqrt(l2)}}return b}
+function guide(){if(!R)return null;const pr=project(me),rem=R.total-pr.along,
+ nt=R.turns.find(t=>R.cum[t.vi]>pr.along+3),after=nt&&R.turns.find(t=>R.cum[t.vi]>R.cum[nt.vi]+3);return{pr,rem,nt,after}}
+const tName=d=>Math.abs(d)>120?(d>0?"오른쪽으로 크게":"왼쪽으로 크게"):(d>0?"오른쪽":"왼쪽");
+const tArrow=d=>Math.abs(d)>120?(d>0?"↪":"↩"):(d>0?"➡":"⬅");
+
+/* ── 음성 ── */
+function say(t){if(!voiceOn||!window.speechSynthesis||t===lastSaid)return;lastSaid=t;
+ try{const u=new SpeechSynthesisUtterance(t);u.lang="ko-KR";u.rate=1.05;speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+
+/* ── 화면 ── */
+function paint(){const st=$("stat"),sp=$("statt");
+ if(!leak){st.className="";sp.textContent=haveFix?"주변 공기 정상":"위치 확인 중…";
+  $("body").innerHTML=`<div class="safe"><h1>${haveFix?"현재 안전합니다":"위치를 확인하고 있어요"}</h1>
+   <p>${haveFix?"주변 센서에서 위험 농도가 감지되지 않았어요.":"위치 권한을 허용하면 주변 상황을 확인해요."}</p>
+   <div class="chips"><span class="chip">바람 <b>${dirName(wind.dir)}풍 ${wind.speed.toFixed(1)} m/s</b></span>
+    <span class="chip">대피소 <b>${shelters.length}곳</b> 등록</span>
+    <span class="chip">${wind.at?"갱신 "+new Date(wind.at).toLocaleTimeString("ko-KR",{hour:"2-digit",minute:"2-digit"}):"날씨 확인 중"}</span></div>
+   <div class="btns"><button class="bt" onclick="locate()">📍 내 위치</button><button class="bt pri" onclick="openCfg()">설정</button></div>
+   <div class="note">수업용 시연 앱입니다. 실제 재난 시에는 119와 당국 안내를 따르세요.</div></div>`;
+  return}
+ st.className="alert";sp.textContent="가스 누출 경보";
+ const dist=Math.round(Math.hypot(...meters(me,leak.p))),inside=inZone(me);
+ let gu=R?guide():null;
+ let arrow="⬆",ins="",sub="",nxt="";
+ if(busy&&!R){arrow="⏳";ins="대피 경로를 찾는 중…";sub="잠시만 기다려 주세요"}
+ else if(!R){const t=rad(toward()),esc=(toward()+90)%360;
+  arrow="🧭";ins=`${dirName(esc)}쪽으로 이동`;
+  sub="안전한 경로를 찾지 못했어요. 바람을 옆으로 가로질러 벗어나세요.";
+  nxt="건물 안이라면 문·창문을 닫고 높은 층으로 이동한 뒤 119에 신고하세요."}
+ else if(gu.rem<20){arrow="🏁";ins=`${R.n} 도착`;sub="안전한 곳에서 안내를 기다리세요."}
+ else{const min=Math.max(1,Math.round(gu.rem/67));
+  if(gu.nt){const d=Math.round(R.cum[gu.nt.vi]-gu.pr.along);
+   arrow=d<25?tArrow(gu.nt.diff):"⬆";
+   ins=d<25?`${tName(gu.nt.diff)}으로`:`${d} m 앞 ${tName(gu.nt.diff)}`;
+   nxt=gu.after?`그다음 ${Math.round(R.cum[gu.after.vi]-R.cum[gu.nt.vi])} m 뒤 ${tName(gu.after.diff)}`:"그다음 대피소까지 직진"}
+  else{arrow="⬆";ins=`${Math.round(gu.rem)} m 직진`}
+  sub=`${R.n}까지 ${Math.round(gu.rem)} m · 약 ${min}분`}
+ $("body").innerHTML=`<div class="alert"><div class="hd">⚠ 가스 누출 발생<span>${inside?"지금 위험 구역 안에 있어요. 즉시 대피하세요":`누출 지점에서 ${dist} m · 바람 ${dirName(wind.dir)}풍 ${wind.speed.toFixed(1)} m/s`}</span></div>
+  <div class="guide"><div id="arw">${arrow}</div><div><div id="ins">${ins}</div><div id="sub">${sub}</div></div></div>
+  ${nxt?`<div id="nxt">${nxt}</div>`:""}
+  <div class="btns"><button class="bt" onclick="findRoute()">↻ 경로 다시</button><button class="bt pri" onclick="locate()">📍 내 위치</button></div>
+  <div class="note">수업용 시연입니다. 실제 사고 시 119 신고 후 당국 안내를 따르세요.</div></div>`;
+ if(R&&gu&&gu.rem>=20)say(ins+". "+sub);else if(!R&&!busy)say(ins+". "+sub)}
+
+/* ── 위치 ── */
+function onFix(p){const q=[p.coords.latitude,p.coords.longitude];const first=!haveFix;
+ if(!first&&Math.hypot(...meters(me,q))<6)return;
+ me=q;haveFix=true;
+ if(first){if(!shelters.length){shelters=loadShelters()||defaultShelters();saveShelters()}
+  E.center(me,17);getWind()}
+ if(R&&!busy){const g=guide();if(g&&g.pr.off>45&&Date.now()-lastRe>12000)findRoute();else if(!first)E.center(me)}
+ if(leak&&!R&&!busy)findRoute();
+ ovDraw(true);drawMarkers();paint()}
+function locate(){if(!navigator.geolocation){alert("이 브라우저는 위치 기능을 지원하지 않아요.");return}
+ navigator.geolocation.getCurrentPosition(p=>{onFix(p);E.center(me,17)},
+  e=>alert("위치를 가져오지 못했어요: "+e.message),{enableHighAccuracy:true,timeout:15000})}
+function startWatch(){if(!navigator.geolocation)return;
+ navigator.geolocation.watchPosition(onFix,e=>{if(!haveFix){$("statt").textContent="위치 권한 필요";
+  $("body").innerHTML=`<div class="safe"><h1>위치 권한이 필요해요</h1><p>${e.message}</p>
+   <div class="btns"><button class="bt pri" onclick="locate()">다시 시도</button></div></div>`}},
+  {enableHighAccuracy:true,maximumAge:4000,timeout:20000})}
+
+/* ── 설정 ── */
+function openCfg(){$("cfg").classList.add("on");renderList()}
+$("gear").onclick=openCfg;$("cfgclose").onclick=()=>$("cfg").classList.remove("on");
+$("savekey").onclick=()=>{const k=$("key").value.trim();if(!k)return;try{localStorage.setItem("tmapKey",k)}catch(e){}location.reload()};
+$("clrkey").onclick=()=>{try{localStorage.removeItem("tmapKey")}catch(e){}location.reload()};
+$("voice").onclick=()=>{voiceOn=!voiceOn;try{localStorage.setItem("voice",voiceOn?"1":"0")}catch(e){}
+ $("voice").textContent=voiceOn?"🔊":"🔇";$("voice").classList.toggle("on",voiceOn);
+ if(!voiceOn&&window.speechSynthesis)speechSynthesis.cancel();else{lastSaid="";paint()}};
+function renderList(){$("slist").innerHTML=shelters.map((s,i)=>
+ `<div class="item"><b>${s.n}</b><em>${Math.round(Math.hypot(...meters(me,s.p)))} m</em><button onclick="delSh(${i})">삭제</button></div>`).join("")
+ ||'<p>등록된 대피소가 없어요. 아래 버튼으로 추가하세요.</p>'}
+window.delSh=i=>{shelters.splice(i,1);saveShelters();renderList();drawMarkers();if(leak)findRoute()};
+$("resetsh").onclick=()=>{shelters=defaultShelters();saveShelters();renderList();drawMarkers();if(leak)findRoute()};
+$("addsh").onclick=()=>{addMode=true;$("cfg").classList.remove("on");
+ $("statt").textContent="지도를 눌러 대피소 추가";$("stat").className=""};
+$("simleak").onclick=()=>{const a=Math.random()*6.283,d=150+Math.random()*250;
+ leak={p:offset(me,d*Math.cos(a),d*Math.sin(a)),lv:2+Math.round(Math.random())};
+ $("cfg").classList.remove("on");lastSaid="";R=null;getWind();findRoute();ovDraw(true);drawMarkers();paint()};
+$("simclear").onclick=()=>{leak=null;R=null;$("cfg").classList.remove("on");ovDraw(true);drawMarkers();paint()};
+
+/* ── 시작 ── */
+if(noMap){$("body").innerHTML='<div class="safe"><h1>지도를 불러오지 못했어요</h1><p>인터넷 연결을 확인하고 새로고침하세요.</p></div>'}
+else{E.init(me);ov=document.createElementNS("http://www.w3.org/2000/svg","svg");ov.id="ov";
+ ov.style.cssText="position:absolute;inset:0;z-index:450;pointer-events:none";$("map").appendChild(ov);
+ G=E.group();E.onClick(p=>{if(!addMode)return;addMode=false;
+  shelters.push({n:"대피소 "+(shelters.length+1),p});saveShelters();drawMarkers();paint();if(leak)findRoute()});
+ shelters=loadShelters()||[];drawMarkers();paint();startWatch();getWind();
+ setInterval(()=>ovDraw(),150);setInterval(getWind,300000);addEventListener("resize",()=>ovDraw(true))}
+$("voice").textContent=voiceOn?"🔊":"🔇";$("voice").classList.toggle("on",voiceOn);
+</script></body></html>
