@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <!--
   가스 대피 도우미 (사용자용) — 1학년 6모둠 정보 프로젝트
+  v1.1 (2026-12-07) 표지(시작 화면) 추가. 위치 권한은 '시작하기'를 누른 뒤 요청
   v1.0 (2026-12-07) 첫 버전
   ※ 센서·대피소 정보는 수업용 가상 데이터입니다. 실제 재난 상황에서 사용할 수 없습니다.
 -->
@@ -79,10 +80,51 @@ input:focus,select:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 3
 .item b{flex:1;font-weight:700}.item em{font-style:normal;color:var(--sub);font-size:12px}
 .item button{border:0;background:#fdeaec;color:var(--danger);border-radius:8px;padding:5px 10px;font-weight:700;cursor:pointer;font-family:inherit;font-size:12px}
 .warn{background:#fff6e5;border:1px solid #ffd79a;color:#7a5200;border-radius:12px;padding:12px 14px;font-size:12.5px;margin-top:16px}
+#splash{position:fixed;inset:0;z-index:1500;color:#fff;display:flex;align-items:center;justify-content:center;
+ text-align:center;padding:calc(env(safe-area-inset-top) + 28px) 26px calc(env(safe-area-inset-bottom) + 24px);
+ background:radial-gradient(900px 500px at 50% -10%,#2a3f7a 0%,transparent 60%),linear-gradient(170deg,#16213f,#0b1020 70%);
+ transition:opacity .4s,visibility .4s;overflow:auto}
+#splash.off{opacity:0;visibility:hidden}
+.sp-in{max-width:420px;width:100%;animation:up .6s cubic-bezier(.2,.7,.3,1)}
+@keyframes up{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.sp-badge{width:94px;height:94px;margin:0 auto 22px;border-radius:28px;display:flex;align-items:center;justify-content:center;
+ background:linear-gradient(145deg,#ff5a63,#d41f2a);box-shadow:0 14px 36px rgba(224,50,60,.45)}
+#splash h1{font-size:40px;font-weight:900;letter-spacing:-.055em;line-height:1.14;margin:0}
+#splash h1 em{font-style:normal;background:linear-gradient(92deg,#8fb0ff,#c3a6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
+#splash p{margin:14px 0 0;font-size:15px;line-height:1.6;color:#b9c4dd}
+.sp-f{margin:26px auto 0;max-width:300px;text-align:left}
+.sp-f div{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);border-radius:13px;
+ padding:11px 14px;margin-top:8px;font-size:13.5px;color:#dfe6f5}
+.sp-f b{color:#8fb0ff;margin-right:7px;font-weight:800}
+#start{width:100%;max-width:300px;min-height:56px;margin:26px auto 0;display:block;border:0;border-radius:16px;
+ background:linear-gradient(135deg,#5b86ff,#2f5ae8);color:#fff;font-family:inherit;font-size:17px;font-weight:850;
+ letter-spacing:-.02em;cursor:pointer;box-shadow:0 10px 28px rgba(59,107,255,.45)}
+#start:active{transform:translateY(1px)}
+.sp-warn{margin-top:20px;font-size:11.5px;line-height:1.65;color:#f3c98a;background:rgba(255,183,77,.1);
+ border:1px solid rgba(255,183,77,.25);border-radius:12px;padding:11px 13px}
+.sp-cr{margin-top:16px;font-size:11px;color:#6b7893}
 .leaflet-container{font-family:inherit}
 .leaflet-bottom.leaflet-right{bottom:auto;right:auto;left:10px;top:calc(env(safe-area-inset-top) + 96px)}
 .leaflet-control-attribution{font-size:9.5px;background:rgba(255,255,255,.75);border-radius:6px;padding:1px 6px}
 </style></head><body>
+<div id="splash">
+ <div class="sp-in">
+  <div class="sp-badge"><svg viewBox="0 0 64 64" width="52" height="52" aria-hidden="true">
+   <path d="M32 7 60 55H4Z" fill="none" stroke="#fff" stroke-width="5" stroke-linejoin="round"/>
+   <path d="M32 24v14" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+   <circle cx="32" cy="46" r="3" fill="#fff"/></svg></div>
+  <h1>가스 대피<br><em>도우미</em></h1>
+  <p>누출을 알리고, 바람을 피해<br>안전한 대피소까지 안내합니다</p>
+  <div class="sp-f">
+   <div><b>①</b> 주변 센서로 누출 감지</div>
+   <div><b>②</b> 바람 방향으로 확산 예측</div>
+   <div><b>③</b> 위험 구역을 피하는 경로 안내</div>
+  </div>
+  <button id="start">시작하기</button>
+  <div class="sp-warn">수업용 시연 앱입니다. 센서·대피소·위험 기준은 가상 데이터이며,<br>실제 재난 상황에서는 119 신고 후 당국 안내를 따르세요.</div>
+  <div class="sp-cr">1학년 6모둠 정보 프로젝트 · 설민기 · 이선우 · 한상우 · 황진우 · v1.1</div>
+ </div>
+</div>
 <div id="map"></div>
 <div id="top">
  <div id="stat"><i class="led"></i><span id="statt">위치 확인 중…</span></div>
@@ -338,7 +380,12 @@ else{E.init(me);ov=document.createElementNS("http://www.w3.org/2000/svg","svg");
  ov.style.cssText="position:absolute;inset:0;z-index:450;pointer-events:none";$("map").appendChild(ov);
  G=E.group();E.onClick(p=>{if(!addMode)return;addMode=false;
   shelters.push({n:"대피소 "+(shelters.length+1),p});saveShelters();drawMarkers();paint();if(leak)findRoute()});
- shelters=loadShelters()||[];drawMarkers();paint();startWatch();getWind();
+ shelters=loadShelters()||[];drawMarkers();paint();
  setInterval(()=>ovDraw(),150);setInterval(getWind,300000);addEventListener("resize",()=>ovDraw(true))}
 $("voice").textContent=voiceOn?"🔊":"🔇";$("voice").classList.toggle("on",voiceOn);
+let started=false;
+function start(){if(started||noMap)return;started=true;
+ $("splash").classList.add("off");setTimeout(()=>$("splash").style.display="none",450);
+ startWatch();getWind();locate()}
+$("start").onclick=start;
 </script></body></html>
